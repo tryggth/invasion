@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+# Ignore build directory on main branch (we will push it separately to gh-pages)
+erdos_invasion/build/
