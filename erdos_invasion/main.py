@@ -637,6 +637,41 @@ PLAYER_NAMES = {
     GameMode.CLIQUE_MIN: ("Maximizer", "Minimizer"),
 }
 
+MODE_DESCRIPTIONS = {
+    GameMode.CLASSIC: {
+        "title": "Classic (Earth vs. Aliens)",
+        "p1_role": "Earth (Order)",
+        "p2_role": "Aliens (Chaos)",
+        "objective": "Earth attempts to force ANY monochromatic K_k clique anywhere on the board. Aliens attempt to prevent all cliques until all draft and perturbation turns are exhausted.",
+        "win_cond": "Earth wins immediately upon K_k formation. Aliens win if the board remains K_k-free through end of game.",
+        "best_for": "Small boards (N <= 42) or testing classic Ramsey lower bounds."
+    },
+    GameMode.COLOR_RACE: {
+        "title": "Color Race (Red vs. Blue Fleet)",
+        "p1_role": "Red Fleet",
+        "p2_role": "Blue Fleet",
+        "objective": "Symmetric race! P1 only builds Red edges; P2 only builds Blue edges. Both players actively attempt to complete a K_k in their own assigned color first while blocking the opponent.",
+        "win_cond": "First player to form a K_k in their designated color wins immediately.",
+        "best_for": "Unproven frontier sizes like R(5,5) at N=45 where cliques are mathematically inevitable."
+    },
+    GameMode.SURVIVAL: {
+        "title": "Survival Timing (Invasion Countdown)",
+        "p1_role": "Activator",
+        "p2_role": "Defender",
+        "objective": "Asymmetric 2-half match. Measures how many turns the Defender can survive before the FIRST K_k condenses on the board. In Half 2, players swap roles on the exact same board setup.",
+        "win_cond": "Player who survives the most turns as Defender across both halves wins the match.",
+        "best_for": "Competitive speedrunning and testing defensive drafting endurance."
+    },
+    GameMode.CLIQUE_MIN: {
+        "title": "Clique Minimization (Damage Control)",
+        "p1_role": "Maximizer",
+        "p2_role": "Minimizer",
+        "objective": "Full game run through all draft & perturbation turns. Maximizer tries to create as many overlapping K_k cliques as possible; Minimizer performs damage control to minimize the total count.",
+        "win_cond": "Maximizer wins if total K_k count > 0; Minimizer wins if total K_k count is 0 (or score equals final K_k count).",
+        "best_for": "Deep tactical play testing high-density graph containment."
+    }
+}
+
 # ---------------------------------------------------------------------------
 # Main App Class
 # ---------------------------------------------------------------------------
@@ -688,6 +723,7 @@ class ErdosInvasionApp:
         self.status_flash_t = 0.0
         self.game_over_t = 0.0
         self.scroll_offset = 0
+        self.show_mode_info = False
 
         self._build_setup_ui()
 
@@ -709,24 +745,33 @@ class ErdosInvasionApp:
         self.slider_tokens = Slider(x, BANNER_H + 200, w, 0, 5, 3, "Perturbation Tokens", self.font_sm)
 
         self.btn_mode = Button(
-            (x, BANNER_H + 270, w, 44),
+            (x, BANNER_H + 270, w - 50, 44),
             MODE_NAMES[MODE_LIST[self.mode_index]], self.font_sm,
             bg=(30, 30, 55), border=NEON_GREEN
         )
+        self.btn_mode_info = Button(
+            (x + w - 44, BANNER_H + 270, 44, 44),
+            "ℹ", self.font_med, bg=(40, 40, 70), border=NEON_GREEN
+        )
 
-        py = BANNER_H + 340
+        py = BANNER_H + 335
         pw = (w - 10) // 3
         self.btn_presets = [
             Button((x, py, pw, 36), "R(3,3)", self.font_sm, bg=(50, 30, 30), border=RED_DIM),
-            Button((x + pw + 5, py, pw, 32), "R(4,4)", self.font_sm, bg=(30, 30, 50), border=BLUE_DIM),
-            Button((x + 2*(pw+5), py, pw, 32), "R(5,5)", self.font_sm, bg=(40, 30, 50), border=GOLD),
+            Button((x + pw + 5, py, pw, 36), "R(4,4)", self.font_sm, bg=(30, 30, 50), border=BLUE_DIM),
+            Button((x + 2*(pw+5), py, pw, 36), "R(5,5)", self.font_sm, bg=(40, 30, 50), border=GOLD),
         ]
         self.preset_names = ["R(3,3)", "R(4,4)", "R(5,5)"]
 
         self.btn_start = Button(
-            (x, BANNER_H + 400, w, 60),
+            (x, BANNER_H + 630, w, 60),
             "▶  START INVASION", self.font_big,
             bg=(0, 80, 40), hover_bg=(0, 120, 60), border=NEON_GREEN, fg=WHITE
+        )
+
+        self.btn_close_modal = Button(
+            (WIDTH // 2 - 100, HEIGHT // 2 + 180, 200, 44),
+            "CLOSE [X]", self.font_med, bg=(80, 20, 20), border=DANGER_RED
         )
 
         cpw = (w - 10) // 2
@@ -846,6 +891,26 @@ class ErdosInvasionApp:
         mpos = pygame.mouse.get_pos()
         phase = self.game.state.phase
 
+        if self.show_mode_info:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    return False
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    self.show_mode_info = False
+                    return True
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    if self.btn_close_modal.handle_event(event):
+                        self.show_mode_info = False
+                        return True
+                    # Click outside closes it
+                    cx, cy = WIDTH // 2, HEIGHT // 2
+                    modal_rect = pygame.Rect(cx - 350, cy - 250, 700, 500)
+                    if not modal_rect.collidepoint(event.pos):
+                        self.show_mode_info = False
+                        return True
+            self.btn_close_modal.update(mpos)
+            return True
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
@@ -861,6 +926,8 @@ class ErdosInvasionApp:
                     self.action_start()
                 if self.btn_mode.handle_event(event):
                     self.action_toggle_mode()
+                if self.btn_mode_info.handle_event(event):
+                    self.show_mode_info = True
                 for i, btn in enumerate(self.btn_presets):
                     if btn.handle_event(event):
                         self.action_preset(i)
@@ -914,6 +981,7 @@ class ErdosInvasionApp:
         if phase == GamePhase.SETUP:
             self.btn_start.update(mpos)
             self.btn_mode.update(mpos)
+            self.btn_mode_info.update(mpos)
             for btn in self.btn_presets:
                 btn.update(mpos)
         elif phase == GamePhase.DRAFT:
@@ -1036,6 +1104,67 @@ class ErdosInvasionApp:
         if self.game.state.phase == GamePhase.GAME_OVER:
             self._draw_game_over_overlay()
 
+        if self.show_mode_info:
+            self._draw_mode_info_modal()
+
+    def _draw_mode_info_modal(self):
+        # 1. Dark semi-transparent backdrop covering entire screen
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((5, 5, 15, 220)) # Dark transparent
+        self.screen.blit(overlay, (0, 0))
+        
+        # 2. Centered comic-book style pop-up box
+        cx, cy = WIDTH // 2, HEIGHT // 2
+        modal_rect = pygame.Rect(cx - 350, cy - 250, 700, 500)
+        
+        # Background & Neon glow border
+        pygame.draw.rect(self.screen, (20, 24, 45), modal_rect, border_radius=12)
+        pygame.draw.rect(self.screen, NEON_GREEN, modal_rect, 3, border_radius=12)
+        
+        desc = MODE_DESCRIPTIONS[MODE_LIST[self.mode_index]]
+        
+        # Modal Header Banner
+        pygame.draw.rect(self.screen, (30, 36, 65), (cx - 350, cy - 250, 700, 65), border_top_left_radius=12, border_top_right_radius=12)
+        pygame.draw.line(self.screen, NEON_GREEN, (cx - 350, cy - 185), (cx + 350, cy - 185), 2)
+        
+        title_surf = self.font_big.render(desc["title"].upper(), True, NEON_GREEN)
+        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, cy - 217)))
+        
+        # Content layout
+        x_start = cx - 310
+        y_cursor = cy - 150
+        
+        # Roles Breakdown
+        p1_t = self.font_med.render(f"Player 1: {desc['p1_role']}", True, P1_ACCENT)
+        p2_t = self.font_med.render(f"Player 2: {desc['p2_role']}", True, P2_ACCENT)
+        self.screen.blit(p1_t, (x_start, y_cursor))
+        self.screen.blit(p2_t, (cx + 30, y_cursor))
+        y_cursor += 45
+        
+        pygame.draw.line(self.screen, DARK_GRAY, (cx - 310, y_cursor - 15), (cx + 310, y_cursor - 15))
+        
+        # Bulleted Objective
+        obj_hdr = self.font_med.render("MISSION OBJECTIVE", True, GOLD)
+        self.screen.blit(obj_hdr, (x_start, y_cursor))
+        y_cursor += 30
+        
+        obj_lines = self._wrap_text(desc["objective"], self.font_sm, 620)
+        for line in obj_lines:
+            bullet = self.font_sm.render(f"•  {line}", True, WHITE)
+            self.screen.blit(bullet, (x_start + 10, y_cursor))
+            y_cursor += 24
+            
+        y_cursor += 20
+        
+        # Best For tag
+        best_lbl = self.font_sm.render("RECOMMENDED FOR:", True, NEON_GREEN)
+        self.screen.blit(best_lbl, (x_start, y_cursor))
+        best_val = self.font_sm.render(desc["best_for"], True, GRAY)
+        self.screen.blit(best_val, (x_start + 185, y_cursor))
+        
+        # Draw close button
+        self.btn_close_modal.draw(self.screen)
+
     def _draw_banner(self):
         for y in range(BANNER_H):
             t = y / BANNER_H
@@ -1084,6 +1213,7 @@ class ErdosInvasionApp:
 
     def _draw_setup_panel(self):
         x = 15
+        w = LEFT_PANEL_W - 30
         hdr = self.font_med.render("⚙ MISSION SETUP", True, NEON_GREEN)
         self.screen.blit(hdr, (x, BANNER_H + 15))
         pygame.draw.line(self.screen, NEON_GREEN_DIM, (x, BANNER_H + 40), (LEFT_PANEL_W - 15, BANNER_H + 40))
@@ -1092,11 +1222,53 @@ class ErdosInvasionApp:
         self.slider_n.draw(self.screen)
         self.slider_tokens.draw(self.screen)
         self.btn_mode.draw(self.screen)
+        self.btn_mode_info.draw(self.screen)
 
         lbl = self.font_xs.render("QUICK PRESETS:", True, GRAY)
         self.screen.blit(lbl, (x, BANNER_H + 310))
         for btn in self.btn_presets:
             btn.draw(self.screen)
+
+        # Mode description card
+        card_y = BANNER_H + 380
+        card_h = 235
+        card_rect = pygame.Rect(x, card_y, w, card_h)
+        pygame.draw.rect(self.screen, (22, 26, 48), card_rect, border_radius=8)
+        pygame.draw.rect(self.screen, NEON_GREEN_DIM, card_rect, 1, border_radius=8)
+
+        desc = MODE_DESCRIPTIONS[MODE_LIST[self.mode_index]]
+
+        # Title
+        t_surf = self.font_sm.render(desc["title"], True, NEON_GREEN)
+        self.screen.blit(t_surf, (x + 12, card_y + 12))
+
+        # Roles
+        roles_txt = f"P1: {desc['p1_role']}  |  P2: {desc['p2_role']}"
+        r_surf = self.font_xs.render(roles_txt, True, WHITE)
+        self.screen.blit(r_surf, (x + 12, card_y + 38))
+
+        pygame.draw.line(self.screen, DARK_GRAY, (x + 12, card_y + 62), (x + w - 12, card_y + 62))
+
+        # Objective
+        obj_y = card_y + 72
+        obj_lines = self._wrap_text(desc["objective"], self.font_xs, w - 24)
+        for line in obj_lines[:4]:
+            l_surf = self.font_xs.render(line, True, GRAY)
+            self.screen.blit(l_surf, (x + 12, obj_y))
+            obj_y += 18
+
+        # Win condition badge
+        win_y = card_y + 165
+        pygame.draw.line(self.screen, DARK_GRAY, (x + 12, win_y - 8), (x + w - 12, win_y - 8))
+
+        win_lbl = self.font_xs.render("WIN COND:", True, GOLD)
+        self.screen.blit(win_lbl, (x + 12, win_y))
+
+        win_lines = self._wrap_text(desc["win_cond"], self.font_xs, w - 110)
+        for line in win_lines[:2]:
+            w_surf = self.font_xs.render(line, True, WHITE)
+            self.screen.blit(w_surf, (x + 100, win_y))
+            win_y += 18
 
         self.btn_start.draw(self.screen)
 
@@ -1108,7 +1280,7 @@ class ErdosInvasionApp:
             f"Total edges: {n * (n-1) // 2}",
             f"Looking for monochromatic K{k}",
         ]
-        iy = BANNER_H + 475
+        iy = BANNER_H + 700
         for line in info_lines:
             t = self.font_xs.render(line, True, GRAY)
             self.screen.blit(t, (x, iy))
