@@ -25,6 +25,22 @@ def package():
     if not os.path.exists(web_dir):
         print("Error: Pygbag build output folder not found.")
         return
+
+    print("\nStep 2.5: Applying automatic cache-busting patches to index.html...")
+    index_path = os.path.join(web_dir, "index.html")
+    if os.path.exists(index_path):
+        with open(index_path, "r") as f:
+            html = f.read()
+        
+        # Replace the fopen calls to add a time-based cache buster query parameter
+        html = html.replace('platform.fopen("erdos_invasion.apk", "rb")', 
+                            'platform.fopen("erdos_invasion.apk?cb=" + str(__import__("time").time()), "rb")')
+        html = html.replace('platform.fopen("erdos_invasion.tar.gz", "rb")', 
+                            'platform.fopen("erdos_invasion.tar.gz?cb=" + str(__import__("time").time()), "rb")')
+        
+        with open(index_path, "w") as f:
+            f.write(html)
+        print("Successfully patched index.html with automatic cache-busting.")
         
     print("\nStep 3: Creating offline helper scripts inside the build folder...")
     # Windows launcher
