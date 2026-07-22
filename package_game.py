@@ -38,9 +38,13 @@ def package():
         html = html.replace('platform.fopen("erdos_invasion.tar.gz", "rb")', 
                             'platform.fopen("erdos_invasion.tar.gz?cb=" + str(__import__("time").time()), "rb")')
         
+        # Bypass UME (user media engagement) click block to load game instantly
+        html = html.replace("while not platform.window.MM.UME:", "while False:")
+        html = html.replace("ume_block : 1", "ume_block : 0")
+        
         with open(index_path, "w") as f:
             f.write(html)
-        print("Successfully patched index.html with automatic cache-busting.")
+        print("Successfully patched index.html with automatic cache-busting and UME bypass.")
         
     print("\nStep 3: Creating offline helper scripts inside the build folder...")
     # Windows launcher

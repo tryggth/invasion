@@ -786,9 +786,7 @@ class ErdosInvasionApp:
                 "ERDOS INVASION: THE RAMSEY DEFENSE",
                 "",
                 "THE ALIEN THREAT:",
-                "An alien fleet has surrounded Earth! They demand the value of the Ramsey number R(5,5).",
-                "To save the planet, we must either construct a graph containing no monochromatic K_5",
-                "clique (proving a lower bound to delay them), or satisfy their demands by forming a clique.",
+                "An alien fleet has surrounded Earth! They demand the value of the Ramsey number R(5,5). To save the planet, we must either construct a graph containing no monochromatic K_5 clique (proving a lower bound to delay them), or satisfy their demands by forming a clique.",
                 "",
                 "RAMSEY THEORY & CIRCULANT GRAPHS:",
                 "- The board is a cyclic graph (Z_N) of N vertices arranged in a circle.",
@@ -798,16 +796,17 @@ class ErdosInvasionApp:
             ]
             for line in lines:
                 color = GOLD if line.endswith(":") else (NEON_GREEN if line == "ERDOS INVASION: THE RAMSEY DEFENSE" else WHITE)
-                sz = self.font_sm if line.startswith("-") or line == "" else self.font_med
+                # Headers are font_sm, title is font_med, paragraphs/list items are font_xs
+                sz = self.font_sm if line.endswith(":") else (self.font_med if line == "ERDOS INVASION: THE RAMSEY DEFENSE" else self.font_xs)
                 if line == "":
-                    y_cursor += 8
+                    y_cursor += 6
                     continue
                 # Wrap each line before rendering to avoid boundaries overflow
                 wrapped_sublines = self._wrap_text(line, sz, 680)
                 for subline in wrapped_sublines:
                     t = sz.render(subline, True, color)
                     self.screen.blit(t, (x_start, y_cursor))
-                    y_cursor += t.get_height() + 4
+                    y_cursor += t.get_height() + 3
                 
         elif self.help_page_index == 1:
             # Game Modes page
@@ -874,17 +873,18 @@ class ErdosInvasionApp:
                 "- Swapping colors is crucial to disrupt enemy cliques or finish your own!"
             ]
             for line in lines:
-                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "GAMEPLAY INSTRUCTIONSION & CONTROLS" else WHITE)
-                sz = self.font_sm if line.startswith("-") or line == "" else self.font_med
+                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "GAMEPLAY INSTRUCTIONS & CONTROLS" else WHITE)
+                # Headers are font_sm, title is font_med, paragraphs/list items are font_xs
+                sz = self.font_sm if line.endswith(":") else (self.font_med if line == "GAMEPLAY INSTRUCTIONS & CONTROLS" else self.font_xs)
                 if line == "":
-                    y_cursor += 8
+                    y_cursor += 6
                     continue
                 # Wrap each line before rendering to avoid boundaries overflow
                 wrapped_sublines = self._wrap_text(line, sz, 680)
                 for subline in wrapped_sublines:
                     t = sz.render(subline, True, color)
                     self.screen.blit(t, (x_start, y_cursor))
-                    y_cursor += t.get_height() + 4
+                    y_cursor += t.get_height() + 3
                 
         # Draw navigation buttons
         if self.help_page_index > 0:
