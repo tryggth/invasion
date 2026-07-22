@@ -724,6 +724,7 @@ class ErdosInvasionApp:
         self.game_over_t = 0.0
         self.scroll_offset = 0
         self.show_mode_info = False
+        self.help_page_index = 0
 
         self._build_setup_ui()
 
@@ -744,17 +745,8 @@ class ErdosInvasionApp:
         self.slider_n = Slider(x, BANNER_H + 130, w, 5, 60, 45, "Vertices (N)", self.font_sm)
         self.slider_tokens = Slider(x, BANNER_H + 200, w, 0, 5, 3, "Perturbation Tokens", self.font_sm)
 
-        self.btn_mode = Button(
-            (x, BANNER_H + 270, w - 50, 44),
-            MODE_NAMES[MODE_LIST[self.mode_index]], self.font_sm,
-            bg=(30, 30, 55), border=NEON_GREEN
-        )
-        self.btn_mode_info = Button(
-            (x + w - 44, BANNER_H + 270, 44, 44),
-            "ℹ", self.font_med, bg=(40, 40, 70), border=NEON_GREEN
-        )
-
-        py = BANNER_H + 335
+        # Preset buttons (moved up)
+        py = BANNER_H + 270
         pw = (w - 10) // 3
         self.btn_presets = [
             Button((x, py, pw, 36), "R(3,3)", self.font_sm, bg=(50, 30, 30), border=RED_DIM),
@@ -763,17 +755,34 @@ class ErdosInvasionApp:
         ]
         self.preset_names = ["R(3,3)", "R(4,4)", "R(5,5)"]
 
+        # Hitboxes for Game Mode Radio Buttons
+        self.mode_rects = [pygame.Rect(x, BANNER_H + 355 + i * 36, w, 32) for i in range(4)]
+
+        # How to Play button
+        self.btn_help = Button(
+            (x, BANNER_H + 510, w, 44),
+            "HOW TO PLAY & RULES", self.font_med,
+            bg=(40, 40, 70), hover_bg=(50, 50, 100), border=GOLD
+        )
+
+        # Start button
         self.btn_start = Button(
-            (x, BANNER_H + 630, w, 60),
-            "▶  START INVASION", self.font_big,
+            (x, BANNER_H + 570, w, 65),
+            "START INVASION", self.font_big,
             bg=(0, 80, 40), hover_bg=(0, 120, 60), border=NEON_GREEN, fg=WHITE
         )
 
-        self.btn_close_modal = Button(
-            (WIDTH // 2 - 100, HEIGHT // 2 + 180, 200, 44),
-            "CLOSE [X]", self.font_med, bg=(80, 20, 20), border=DANGER_RED
-        )
+        # Help modal navigation/tab buttons
+        self.btn_modal_tabs = [
+            Button((WIDTH // 2 - 330, HEIGHT // 2 - 220, 210, 40), "1. Overview", self.font_sm, bg=(30, 30, 50), border=BLUE_DIM),
+            Button((WIDTH // 2 - 105, HEIGHT // 2 - 220, 210, 40), "2. Game Modes", self.font_sm, bg=(30, 30, 50), border=BLUE_DIM),
+            Button((WIDTH // 2 + 120, HEIGHT // 2 - 220, 210, 40), "3. Strategy", self.font_sm, bg=(30, 30, 50), border=BLUE_DIM),
+        ]
+        self.btn_modal_prev = Button((WIDTH // 2 - 330, HEIGHT // 2 + 200, 100, 40), "PREV", self.font_sm, bg=(40, 40, 50), border=GRAY)
+        self.btn_modal_next = Button((WIDTH // 2 + 230, HEIGHT // 2 + 200, 100, 40), "NEXT", self.font_sm, bg=(40, 40, 50), border=GRAY)
+        self.btn_modal_close = Button((WIDTH // 2 - 50, HEIGHT // 2 + 200, 100, 40), "CLOSE", self.font_sm, bg=(80, 20, 20), border=DANGER_RED)
 
+        # Color picker buttons (shown during draft)
         cpw = (w - 10) // 2
         self.btn_red = Button(
             (x, 0, cpw, 40), "RED", self.font_med,
@@ -788,23 +797,27 @@ class ErdosInvasionApp:
             bg=(60, 40, 40), border=DANGER_RED
         )
 
+        # Perturbation buttons
         self.btn_pass = Button(
-            (x, 0, w, 44), "⏭  PASS TURN", self.font_med,
+            (x, 0, w, 44), "PASS TURN", self.font_med,
             bg=(80, 60, 20), hover_bg=(120, 90, 30), border=P1_ACCENT
         )
 
+        # Reset button
         self.btn_reset = Button(
-            (x, HEIGHT - STATUS_BAR_H - 50, w, 36), "↺  RESET GAME", self.font_sm,
+            (x, HEIGHT - STATUS_BAR_H - 50, w, 36), "RESET GAME", self.font_sm,
             bg=(80, 20, 20), hover_bg=(120, 30, 30), border=DANGER_RED
         )
 
+        # Play Again button
         self.btn_play_again = Button(
-            (x, 0, w, 50), "🔄  PLAY AGAIN", self.font_big,
+            (x, 0, w, 50), "PLAY AGAIN", self.font_big,
             bg=(0, 80, 40), hover_bg=(0, 120, 60), border=NEON_GREEN
         )
 
+        # Start Half 2 button
         self.btn_start_half2 = Button(
-            (x, 0, w, 50), "▶  START HALF 2", self.font_big,
+            (x, 0, w, 50), "START HALF 2", self.font_big,
             bg=(0, 80, 40), hover_bg=(0, 120, 60), border=NEON_GREEN
         )
 
@@ -818,10 +831,6 @@ class ErdosInvasionApp:
         self._init_game(config)
         self.game.start_game()
 
-    def action_toggle_mode(self):
-        self.mode_index = (self.mode_index + 1) % len(MODE_LIST)
-        self.btn_mode.text = MODE_NAMES[MODE_LIST[self.mode_index]]
-
     def action_preset(self, idx):
         name = self.preset_names[idx]
         presets = {
@@ -834,7 +843,6 @@ class ErdosInvasionApp:
         self.slider_n.val = n
         mi = MODE_LIST.index(mode)
         self.mode_index = mi
-        self.btn_mode.text = MODE_NAMES[mode]
 
     def action_draft_color(self, color: EdgeColor):
         if self.selected_distance is not None:
@@ -899,16 +907,33 @@ class ErdosInvasionApp:
                     self.show_mode_info = False
                     return True
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    if self.btn_close_modal.handle_event(event):
+                    # Tabs click
+                    for idx, tab in enumerate(self.btn_modal_tabs):
+                        if tab.handle_event(event):
+                            self.help_page_index = idx
+                            return True
+                    # Navigation buttons click
+                    if self.help_page_index > 0 and self.btn_modal_prev.handle_event(event):
+                        self.help_page_index -= 1
+                        return True
+                    if self.help_page_index < 2 and self.btn_modal_next.handle_event(event):
+                        self.help_page_index += 1
+                        return True
+                    if self.btn_modal_close.handle_event(event):
                         self.show_mode_info = False
                         return True
                     # Click outside closes it
                     cx, cy = WIDTH // 2, HEIGHT // 2
-                    modal_rect = pygame.Rect(cx - 350, cy - 250, 700, 500)
+                    modal_rect = pygame.Rect(cx - 380, cy - 250, 760, 500)
                     if not modal_rect.collidepoint(event.pos):
                         self.show_mode_info = False
                         return True
-            self.btn_close_modal.update(mpos)
+            # Update modal buttons hover state
+            for tab in self.btn_modal_tabs:
+                tab.update(mpos)
+            self.btn_modal_prev.update(mpos)
+            self.btn_modal_next.update(mpos)
+            self.btn_modal_close.update(mpos)
             return True
 
         for event in pygame.event.get():
@@ -924,13 +949,18 @@ class ErdosInvasionApp:
                 self.slider_tokens.handle_event(event)
                 if self.btn_start.handle_event(event):
                     self.action_start()
-                if self.btn_mode.handle_event(event):
-                    self.action_toggle_mode()
-                if self.btn_mode_info.handle_event(event):
+                if self.btn_help.handle_event(event):
                     self.show_mode_info = True
+                    self.help_page_index = 0
                 for i, btn in enumerate(self.btn_presets):
                     if btn.handle_event(event):
                         self.action_preset(i)
+                # Radio buttons click check
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    for i, rect in enumerate(self.mode_rects):
+                        if rect.collidepoint(event.pos):
+                            self.mode_index = i
+                            return True
 
             elif phase == GamePhase.DRAFT:
                 if self.btn_reset.handle_event(event):
@@ -980,8 +1010,7 @@ class ErdosInvasionApp:
         # Update hovers
         if phase == GamePhase.SETUP:
             self.btn_start.update(mpos)
-            self.btn_mode.update(mpos)
-            self.btn_mode_info.update(mpos)
+            self.btn_help.update(mpos)
             for btn in self.btn_presets:
                 btn.update(mpos)
         elif phase == GamePhase.DRAFT:
@@ -1110,60 +1139,131 @@ class ErdosInvasionApp:
     def _draw_mode_info_modal(self):
         # 1. Dark semi-transparent backdrop covering entire screen
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-        overlay.fill((5, 5, 15, 220)) # Dark transparent
+        overlay.fill((5, 5, 15, 230)) # Dark transparent
         self.screen.blit(overlay, (0, 0))
         
         # 2. Centered comic-book style pop-up box
         cx, cy = WIDTH // 2, HEIGHT // 2
-        modal_rect = pygame.Rect(cx - 350, cy - 250, 700, 500)
+        modal_rect = pygame.Rect(cx - 380, cy - 250, 760, 500)
         
         # Background & Neon glow border
         pygame.draw.rect(self.screen, (20, 24, 45), modal_rect, border_radius=12)
         pygame.draw.rect(self.screen, NEON_GREEN, modal_rect, 3, border_radius=12)
         
-        desc = MODE_DESCRIPTIONS[MODE_LIST[self.mode_index]]
+        # Header separator line
+        pygame.draw.line(self.screen, NEON_GREEN_DIM, (cx - 380, cy - 185), (cx + 380, cy - 185), 2)
         
-        # Modal Header Banner
-        pygame.draw.rect(self.screen, (30, 36, 65), (cx - 350, cy - 250, 700, 65), border_top_left_radius=12, border_top_right_radius=12)
-        pygame.draw.line(self.screen, NEON_GREEN, (cx - 350, cy - 185), (cx + 350, cy - 185), 2)
-        
-        title_surf = self.font_big.render(desc["title"].upper(), True, NEON_GREEN)
-        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, cy - 217)))
-        
-        # Content layout
-        x_start = cx - 310
-        y_cursor = cy - 150
-        
-        # Roles Breakdown
-        p1_t = self.font_med.render(f"Player 1: {desc['p1_role']}", True, P1_ACCENT)
-        p2_t = self.font_med.render(f"Player 2: {desc['p2_role']}", True, P2_ACCENT)
-        self.screen.blit(p1_t, (x_start, y_cursor))
-        self.screen.blit(p2_t, (cx + 30, y_cursor))
-        y_cursor += 45
-        
-        pygame.draw.line(self.screen, DARK_GRAY, (cx - 310, y_cursor - 15), (cx + 310, y_cursor - 15))
-        
-        # Bulleted Objective
-        obj_hdr = self.font_med.render("MISSION OBJECTIVE", True, GOLD)
-        self.screen.blit(obj_hdr, (x_start, y_cursor))
-        y_cursor += 30
-        
-        obj_lines = self._wrap_text(desc["objective"], self.font_sm, 620)
-        for line in obj_lines:
-            bullet = self.font_sm.render(f"•  {line}", True, WHITE)
-            self.screen.blit(bullet, (x_start + 10, y_cursor))
-            y_cursor += 24
+        # Draw tab buttons
+        mpos = pygame.mouse.get_pos()
+        for i, tab in enumerate(self.btn_modal_tabs):
+            is_active = (self.help_page_index == i)
+            tab.bg = (30, 80, 50) if is_active else (25, 25, 45)
+            tab.border = NEON_GREEN if is_active else BLUE_DIM
+            tab.fg = WHITE if is_active else GRAY
+            tab.draw(self.screen)
             
-        y_cursor += 20
+        x_start = cx - 340
+        y_cursor = cy - 155
         
-        # Best For tag
-        best_lbl = self.font_sm.render("RECOMMENDED FOR:", True, NEON_GREEN)
-        self.screen.blit(best_lbl, (x_start, y_cursor))
-        best_val = self.font_sm.render(desc["best_for"], True, GRAY)
-        self.screen.blit(best_val, (x_start + 185, y_cursor))
-        
-        # Draw close button
-        self.btn_close_modal.draw(self.screen)
+        if self.help_page_index == 0:
+            # Overview page
+            lines = [
+                "ERDOS INVASION: THE RAMSEY DEFENSE",
+                "",
+                "THE ALIEN THREAT:",
+                "An alien fleet has surrounded Earth! They demand the value of the Ramsey number R(5,5).",
+                "To save the planet, we must either construct a graph containing no monochromatic K_5",
+                "clique (proving a lower bound to delay them), or satisfy their demands by forming a clique.",
+                "",
+                "RAMSEY THEORY & CIRCULANT GRAPHS:",
+                "- The board is a cyclic graph (Z_N) of N vertices arranged in a circle.",
+                "- To make drafting fast and strategic, players draft by DISTANCE CLASSES.",
+                "- Drafting a distance class (e.g., '1') colors ALL edges of that length across the entire board.",
+                "- Both players must analyze the global structure to build or block cliques.",
+            ]
+            for line in lines:
+                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "ERDOS INVASION: THE RAMSEY DEFENSE" else WHITE)
+                sz = self.font_sm if line.startswith("-") or line == "" else self.font_med
+                if line == "":
+                    y_cursor += 8
+                    continue
+                t = sz.render(line, True, color)
+                self.screen.blit(t, (x_start, y_cursor))
+                y_cursor += t.get_height() + 4
+                
+        elif self.help_page_index == 1:
+            # Game Modes page
+            modes_info = [
+                ("CLASSIC (EARTH VS. ALIENS)", 
+                 "P1: Earth (Order)  |  P2: Aliens (Chaos)",
+                 "Earth tries to build ANY monochromatic K_k clique. Aliens try to prevent all cliques until all turns end.",
+                 "Win: Earth wins immediately upon clique. Aliens win if board remains clique-free."),
+                
+                ("COLOR RACE (RED VS. BLUE FLEET)",
+                 "P1: Red Fleet  |  P2: Blue Fleet",
+                 "Symmetric race! P1 only builds Red edges; P2 only builds Blue edges. Both try to complete a K_k in their color.",
+                 "Win: First player to complete a K_k in their own color wins immediately."),
+                 
+                ("SURVIVAL TIMING (INVASION COUNTDOWN)",
+                 "P1: Activator  |  P2: Defender",
+                 "Asymmetric 2-half match. Measures how many turns P2 (Defender) can survive before the FIRST clique forms. Swap roles in Half 2.",
+                 "Win: Player who survives the most turns as Defender wins the match."),
+                 
+                ("CLIQUE MINIMIZATION (DAMAGE CONTROL)",
+                 "P1: Maximizer  |  P2: Minimizer",
+                 "Full game run. P1 tries to create as many overlapping cliques as possible; P2 tries to minimize the count.",
+                 "Win: P1 wins if total cliques > 0; P2 wins if total cliques is 0.")
+            ]
+            for title, roles, obj, win in modes_info:
+                t_surf = self.font_sm.render(title, True, NEON_GREEN)
+                self.screen.blit(t_surf, (x_start, y_cursor))
+                
+                r_surf = self.font_xs.render(roles, True, GOLD)
+                self.screen.blit(r_surf, (x_start + 270, y_cursor))
+                
+                y_cursor += 20
+                
+                o_surf = self.font_xs.render(obj, True, WHITE)
+                self.screen.blit(o_surf, (x_start + 15, y_cursor))
+                y_cursor += 16
+                
+                w_surf = self.font_xs.render(win, True, GRAY)
+                self.screen.blit(w_surf, (x_start + 15, y_cursor))
+                
+                y_cursor += 28
+                
+        elif self.help_page_index == 2:
+            # Tactics & Rules page
+            lines = [
+                "GAMEPLAY INSTRUCTIONS & CONTROLS",
+                "",
+                "1. THE DRAFT PHASE:",
+                "- Click a distance class in the left panel to select it.",
+                "- Choose a color (RED or BLUE) to color all symmetric edges of that distance.",
+                "- Clicking a vertex on the board highlights its connected edges to check connectivity.",
+                "",
+                "2. THE PERTURBATION PHASE:",
+                "- After the draft, players receive a set of Perturbation Tokens.",
+                "- Click any colored edge on the board to swap its color (Red <-> Blue) using a token.",
+                "- Click 'PASS TURN' if you want to skip color-swapping and save tokens.",
+                "- Swapping colors is crucial to disrupt enemy cliques or finish your own!"
+            ]
+            for line in lines:
+                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "GAMEPLAY INSTRUCTIONS & CONTROLS" else WHITE)
+                sz = self.font_sm if line.startswith("-") or line == "" else self.font_med
+                if line == "":
+                    y_cursor += 8
+                    continue
+                t = sz.render(line, True, color)
+                self.screen.blit(t, (x_start, y_cursor))
+                y_cursor += t.get_height() + 4
+                
+        # Draw navigation buttons
+        if self.help_page_index > 0:
+            self.btn_modal_prev.draw(self.screen)
+        if self.help_page_index < 2:
+            self.btn_modal_next.draw(self.screen)
+        self.btn_modal_close.draw(self.screen)
 
     def _draw_banner(self):
         for y in range(BANNER_H):
@@ -1214,73 +1314,99 @@ class ErdosInvasionApp:
     def _draw_setup_panel(self):
         x = 15
         w = LEFT_PANEL_W - 30
-        hdr = self.font_med.render("⚙ MISSION SETUP", True, NEON_GREEN)
+        # Header
+        hdr = self.font_med.render("MISSION SETUP", True, NEON_GREEN)
         self.screen.blit(hdr, (x, BANNER_H + 15))
         pygame.draw.line(self.screen, NEON_GREEN_DIM, (x, BANNER_H + 40), (LEFT_PANEL_W - 15, BANNER_H + 40))
 
+        # Sliders
         self.slider_k.draw(self.screen)
         self.slider_n.draw(self.screen)
         self.slider_tokens.draw(self.screen)
-        self.btn_mode.draw(self.screen)
-        self.btn_mode_info.draw(self.screen)
 
+        # Presets label
         lbl = self.font_xs.render("QUICK PRESETS:", True, GRAY)
-        self.screen.blit(lbl, (x, BANNER_H + 310))
-        for btn in self.btn_presets:
+        self.screen.blit(lbl, (x, BANNER_H + 250))
+        
+        # Check active preset to highlight
+        current_k = self.slider_k.val
+        current_n = self.slider_n.val
+        current_mode = MODE_LIST[self.mode_index]
+        
+        presets = [
+            (3, 5, GameMode.CLASSIC),
+            (4, 17, GameMode.CLASSIC),
+            (5, 45, GameMode.COLOR_RACE),
+        ]
+        active_preset = -1
+        for i, (pk, pn, pmode) in enumerate(presets):
+            if current_k == pk and current_n == pn and current_mode == pmode:
+                active_preset = i
+                break
+
+        for i, btn in enumerate(self.btn_presets):
+            if i == active_preset:
+                # Highlight active preset
+                btn.bg = (30, 80, 50)
+                btn.border = NEON_GREEN
+                btn.fg = WHITE
+            else:
+                # Dim regular presets
+                if i == 0:
+                    btn.bg, btn.border = (50, 30, 30), RED_DIM
+                elif i == 1:
+                    btn.bg, btn.border = (30, 30, 50), BLUE_DIM
+                else:
+                    btn.bg, btn.border = (40, 30, 50), GOLD
+                btn.fg = GRAY
             btn.draw(self.screen)
 
-        # Mode description card
-        card_y = BANNER_H + 380
-        card_h = 235
-        card_rect = pygame.Rect(x, card_y, w, card_h)
-        pygame.draw.rect(self.screen, (22, 26, 48), card_rect, border_radius=8)
-        pygame.draw.rect(self.screen, NEON_GREEN_DIM, card_rect, 1, border_radius=8)
+        # Select Mode Label
+        mode_lbl = self.font_xs.render("SELECT GAME MODE:", True, GRAY)
+        self.screen.blit(mode_lbl, (x, BANNER_H + 325))
 
-        desc = MODE_DESCRIPTIONS[MODE_LIST[self.mode_index]]
+        # Draw Radio Buttons for Game Modes
+        mpos = pygame.mouse.get_pos()
+        for i, rect in enumerate(self.mode_rects):
+            mode = MODE_LIST[i]
+            mode_name = MODE_NAMES[mode]
+            
+            # Hover check
+            is_hovered = rect.collidepoint(mpos)
+            is_selected = (self.mode_index == i)
+            
+            # Draw row background if hovered
+            if is_hovered:
+                pygame.draw.rect(self.screen, (30, 30, 50), rect, border_radius=4)
+                
+            # Draw radio button circle
+            center_y = rect.centery
+            circle_x = rect.x + 15
+            pygame.draw.circle(self.screen, NEON_GREEN if is_selected else GRAY, (circle_x, center_y), 9, 2)
+            if is_selected:
+                pygame.draw.circle(self.screen, NEON_GREEN, (circle_x, center_y), 5)
+                
+            # Draw mode label text
+            text_color = WHITE if (is_selected or is_hovered) else GRAY
+            text_surf = self.font_sm.render(mode_name, True, text_color)
+            self.screen.blit(text_surf, (rect.x + 35, center_y - text_surf.get_height() // 2))
 
-        # Title
-        t_surf = self.font_sm.render(desc["title"], True, NEON_GREEN)
-        self.screen.blit(t_surf, (x + 12, card_y + 12))
+        # Help button
+        self.btn_help.draw(self.screen)
 
-        # Roles
-        roles_txt = f"P1: {desc['p1_role']}  |  P2: {desc['p2_role']}"
-        r_surf = self.font_xs.render(roles_txt, True, WHITE)
-        self.screen.blit(r_surf, (x + 12, card_y + 38))
-
-        pygame.draw.line(self.screen, DARK_GRAY, (x + 12, card_y + 62), (x + w - 12, card_y + 62))
-
-        # Objective
-        obj_y = card_y + 72
-        obj_lines = self._wrap_text(desc["objective"], self.font_xs, w - 24)
-        for line in obj_lines[:4]:
-            l_surf = self.font_xs.render(line, True, GRAY)
-            self.screen.blit(l_surf, (x + 12, obj_y))
-            obj_y += 18
-
-        # Win condition badge
-        win_y = card_y + 165
-        pygame.draw.line(self.screen, DARK_GRAY, (x + 12, win_y - 8), (x + w - 12, win_y - 8))
-
-        win_lbl = self.font_xs.render("WIN COND:", True, GOLD)
-        self.screen.blit(win_lbl, (x + 12, win_y))
-
-        win_lines = self._wrap_text(desc["win_cond"], self.font_xs, w - 110)
-        for line in win_lines[:2]:
-            w_surf = self.font_xs.render(line, True, WHITE)
-            self.screen.blit(w_surf, (x + 100, win_y))
-            win_y += 18
-
+        # Start button
         self.btn_start.draw(self.screen)
 
+        # Info text
         n = self.slider_n.val
         k = self.slider_k.val
         m = n // 2
         info_lines = [
-            f"Distance classes M = ⌊{n}/2⌋ = {m}",
+            f"Distance classes M = floor({n}/2) = {m}",
             f"Total edges: {n * (n-1) // 2}",
             f"Looking for monochromatic K{k}",
         ]
-        iy = BANNER_H + 700
+        iy = BANNER_H + 655
         for line in info_lines:
             t = self.font_xs.render(line, True, GRAY)
             self.screen.blit(t, (x, iy))
@@ -1295,7 +1421,8 @@ class ErdosInvasionApp:
         p_name = PLAYER_NAMES[config.mode][player - 1]
         p_color = P1_ACCENT if player == 1 else P2_ACCENT
 
-        hdr = self.font_med.render("📋 DISTANCE DRAFT", True, NEON_GREEN)
+        # Header (removed unicode character)
+        hdr = self.font_med.render("DISTANCE DRAFT", True, NEON_GREEN)
         self.screen.blit(hdr, (x, BANNER_H + 15))
         pygame.draw.line(self.screen, NEON_GREEN_DIM, (x, BANNER_H + 40), (LEFT_PANEL_W - 15, BANNER_H + 40))
 
@@ -1615,12 +1742,12 @@ class ErdosInvasionApp:
 
         segments = [
             (f"Mode: {m_str}", NEON_GREEN),
-            (f"  │  Phase: {phase_str}", WHITE),
-            (f"  │  Turn: {state.turn_number + 1}", WHITE),
+            (f"  |  Phase: {phase_str}", WHITE),
+            (f"  |  Turn: {state.turn_number + 1}", WHITE),
         ]
         if state.phase not in (GamePhase.SETUP, GamePhase.HALF_TIME):
             p_color = P1_ACCENT if player == 1 else P2_ACCENT
-            segments.append((f"  │  Player {player}", p_color))
+            segments.append((f"  |  Player {player}", p_color))
 
         sx = 15
         sy = HEIGHT - STATUS_BAR_H + 12
