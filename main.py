@@ -802,9 +802,12 @@ class ErdosInvasionApp:
                 if line == "":
                     y_cursor += 8
                     continue
-                t = sz.render(line, True, color)
-                self.screen.blit(t, (x_start, y_cursor))
-                y_cursor += t.get_height() + 4
+                # Wrap each line before rendering to avoid boundaries overflow
+                wrapped_sublines = self._wrap_text(line, sz, 680)
+                for subline in wrapped_sublines:
+                    t = sz.render(subline, True, color)
+                    self.screen.blit(t, (x_start, y_cursor))
+                    y_cursor += t.get_height() + 4
                 
         elif self.help_page_index == 1:
             # Game Modes page
@@ -838,14 +841,21 @@ class ErdosInvasionApp:
                 
                 y_cursor += 20
                 
-                o_surf = self.font_xs.render(obj, True, WHITE)
-                self.screen.blit(o_surf, (x_start + 15, y_cursor))
-                y_cursor += 16
+                # Wrap obj description
+                obj_lines = self._wrap_text(obj, self.font_xs, 660)
+                for o_line in obj_lines:
+                    o_surf = self.font_xs.render(o_line, True, WHITE)
+                    self.screen.blit(o_surf, (x_start + 15, y_cursor))
+                    y_cursor += 16
+                    
+                # Wrap win condition description
+                win_lines = self._wrap_text(win, self.font_xs, 660)
+                for w_line in win_lines:
+                    w_surf = self.font_xs.render(w_line, True, GRAY)
+                    self.screen.blit(w_surf, (x_start + 15, y_cursor))
+                    y_cursor += 16
                 
-                w_surf = self.font_xs.render(win, True, GRAY)
-                self.screen.blit(w_surf, (x_start + 15, y_cursor))
-                
-                y_cursor += 28
+                y_cursor += 12
                 
         elif self.help_page_index == 2:
             # Tactics & Rules page
@@ -864,14 +874,17 @@ class ErdosInvasionApp:
                 "- Swapping colors is crucial to disrupt enemy cliques or finish your own!"
             ]
             for line in lines:
-                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "GAMEPLAY INSTRUCTIONS & CONTROLS" else WHITE)
+                color = GOLD if line.endswith(":") else (NEON_GREEN if line == "GAMEPLAY INSTRUCTIONSION & CONTROLS" else WHITE)
                 sz = self.font_sm if line.startswith("-") or line == "" else self.font_med
                 if line == "":
                     y_cursor += 8
                     continue
-                t = sz.render(line, True, color)
-                self.screen.blit(t, (x_start, y_cursor))
-                y_cursor += t.get_height() + 4
+                # Wrap each line before rendering to avoid boundaries overflow
+                wrapped_sublines = self._wrap_text(line, sz, 680)
+                for subline in wrapped_sublines:
+                    t = sz.render(subline, True, color)
+                    self.screen.blit(t, (x_start, y_cursor))
+                    y_cursor += t.get_height() + 4
                 
         # Draw navigation buttons
         if self.help_page_index > 0:
