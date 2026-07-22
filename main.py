@@ -508,23 +508,23 @@ class ErdosInvasionApp:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.show_mode_info = False
                     return
+                # Tabs click (handles all event types like MOUSEBUTTONDOWN and MOUSEBUTTONUP)
+                for idx, tab in enumerate(self.btn_modal_tabs):
+                    if tab.handle_event(event):
+                        self.help_page_index = idx
+                        return
+                # Navigation buttons click
+                if self.help_page_index > 0 and self.btn_modal_prev.handle_event(event):
+                    self.help_page_index -= 1
+                    return
+                if self.help_page_index < 2 and self.btn_modal_next.handle_event(event):
+                    self.help_page_index += 1
+                    return
+                if self.btn_modal_close.handle_event(event):
+                    self.show_mode_info = False
+                    return
+                # Click outside check
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    # Tabs click
-                    for idx, tab in enumerate(self.btn_modal_tabs):
-                        if tab.handle_event(event):
-                            self.help_page_index = idx
-                            return
-                    # Navigation buttons click
-                    if self.help_page_index > 0 and self.btn_modal_prev.handle_event(event):
-                        self.help_page_index -= 1
-                        return
-                    if self.help_page_index < 2 and self.btn_modal_next.handle_event(event):
-                        self.help_page_index += 1
-                        return
-                    if self.btn_modal_close.handle_event(event):
-                        self.show_mode_info = False
-                        return
-                    # Click outside closes it
                     cx, cy = WIDTH // 2, HEIGHT // 2
                     modal_rect = pygame.Rect(cx - 380, cy - 250, 760, 500)
                     if not modal_rect.collidepoint(event.pos):
